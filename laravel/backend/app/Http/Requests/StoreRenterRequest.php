@@ -64,6 +64,7 @@ class StoreRenterRequest extends FormRequest
             // never converted to a float in the browser.
             'rent' => ['required', 'string', 'numeric', 'min:0', 'max:99999999.99'],
             'deposit' => ['nullable', 'string', 'numeric', 'min:0', 'max:99999999.99'],
+            'deposit_enabled' => ['sometimes', 'boolean'],
             'opening_balance' => ['nullable', 'string', 'numeric', 'min:0', 'max:99999999.99'],
 
             'lease_start' => ['nullable', 'date'],

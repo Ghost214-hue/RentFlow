@@ -33,7 +33,7 @@ final class BillSnapshotBuilder
 
         // Paid = allocations against THIS bill only. Summing across months is
         // the bug that previously double-counted prior payments.
-        $paid = Amount::sum(
+        $allocatedPaid = Amount::sum(
             \App\Models\PaymentAllocation::query()
                 ->whereHas('billItem', fn ($q) => $q->where('bill_id', $bill->getKey()))
                 ->whereHas('payment', fn ($q) => $q->whereIn('status', self::SETTLED))
@@ -44,6 +44,53 @@ final class BillSnapshotBuilder
 
         $total = Amount::atLeastZero($itemsTotal->plus($opening)->minus($credit));
 
+        // Overpayment detection: settled money paid by this tenant for this bill's month
+        // or through payments that settled this bill, beyond what was needed.
+        $overpayment = Amount::zero();
+
+        if ($bill->tenant_id !== null) {
+            $payments = \App\Models\Payment::query()
+                ->where('tenant_id', $bill->tenant_id)
+                ->whereIn('status', self::SETTLED)
+                ->where(function ($q) use ($bill): void {
+                    $q->where('month', $bill->month)
+                        ->orWhereHas('allocations.billItem', fn ($sub) => $sub->where('bill_id', $bill->getKey()));
+                })
+                ->withSum('allocations as total_allocated', 'amount')
+                ->get();
+
+            foreach ($payments as $payment) {
+                $paymentAmount = Amount::of($payment->amount);
+                $paymentAllocated = Amount::of($payment->total_allocated ?? 0);
+                $unallocated = $paymentAmount->minus($paymentAllocated);
+                if ($unallocated->isPositive()) {
+                    $overpayment = $overpayment->plus($unallocated);
+                }
+            }
+
+            // Also check if the tenant has overall credit and this is their latest bill
+            if ($overpayment->compareTo(Amount::zero()) === 0) {
+                $renter = $bill->renter ?? \App\Models\Renter::find($bill->tenant_id);
+                if ($renter && Amount::of($renter->credit)->compareTo(Amount::zero()) > 0) {
+                    $isLatest = ! Bill::query()
+                        ->where('tenant_id', $bill->tenant_id)
+                        ->where('month', '>', $bill->month)
+                        ->exists();
+                    if ($isLatest) {
+                        $overpayment = Amount::of($renter->credit);
+                    }
+                }
+            }
+        }
+
+        $paid = $allocatedPaid->plus($overpayment);
+
+        if ($overpayment->compareTo(Amount::zero()) > 0) {
+            $balance = $total->minus($paid);
+        } else {
+            $balance = Amount::owed($total, $paid);
+        }
+
         return new BillSnapshotData(
             billId: (int) $bill->getKey(),
             itemsTotal: $itemsTotal,
@@ -51,10 +98,11 @@ final class BillSnapshotBuilder
             creditApplied: $credit,
             total: $total,
             paid: $paid,
-            balance: Amount::owed($total, $paid),
+            balance: $balance,
             status: BillSnapshot::statusFor($total, $paid),
             displayStatus: BillSnapshot::displayStatusFor($total, $paid, $bill->due_date),
             dueDate: $bill->due_date,
+            overpayment: $overpayment,
         );
     }
 

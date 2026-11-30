@@ -25,6 +25,7 @@ final class BillSnapshotData
         public readonly BillStatus $status,
         public readonly BillStatus $displayStatus,
         public readonly ?\DateTimeInterface $dueDate,
+        public readonly ?\Brick\Money\Money $overpayment = null,
     ) {}
 
     /**
@@ -42,6 +43,7 @@ final class BillSnapshotData
             'total' => Amount::toString($this->total),
             'paid' => Amount::toString($this->paid),
             'balance' => Amount::toString($this->balance),
+            'overpayment' => Amount::toString($this->overpayment ?? Amount::zero()),
             'status' => $this->status->value,
             'display_status' => $this->displayStatus->value,
             'due_date' => $this->dueDate?->format('Y-m-d'),

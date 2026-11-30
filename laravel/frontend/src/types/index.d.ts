@@ -134,6 +134,7 @@ export interface Bill {
     amount: string;
     paid: string;
     balance: string;
+    overpayment?: string;
     status: string;
     opening_balance: string;
     credit_applied: string;
@@ -163,6 +164,7 @@ export interface Payment {
     amount: string;
     /** What actually reached bill items; the rest is renter credit. */
     allocated: string;
+    overpayment?: string;
     status: string;
     type: string;
     method: string | null;
@@ -181,6 +183,14 @@ export interface Payment {
 export interface RenterOption {
     id: number;
     name: string;
+    unit?: string | null;
+    property?: string | null;
+    rent?: string | null;
+    total_billed?: string;
+    total_paid?: string;
+    balance?: string;
+    is_overpaid?: boolean;
+    credit?: string;
 }
 /** A caretaker as returned by CaretakerResource. */
 export interface Caretaker {
@@ -367,6 +377,7 @@ export interface EmailLogEntry {
     to_email: string;
     to_name: string | null;
     subject: string;
+    body?: string | null;
     status: string;
     error: string | null;
     sent_at: string | null;
@@ -408,6 +419,64 @@ export interface ReportsProps {
     month: string;
     /** Months that actually have bills, for the filter. */
     months: string[];
+    initialFilter?: string | null;
+    initialTab?: string | null;
+    detailedPayments?: Array<{
+        id: number;
+        amount: string;
+        date: string;
+        month: string;
+        status: string;
+        method: string;
+        type: string;
+        receipt: string;
+        description: string;
+        renter_name: string;
+        renter_email?: string | null;
+        unit: string;
+        property: string;
+    }>;
+    detailedExpenses?: Array<{
+        id: number;
+        amount: string;
+        date: string;
+        category: string;
+        description: string;
+        paid_to: string;
+        receipt: string;
+    }>;
+    detailedUnits?: Array<{
+        id: number;
+        unit: string;
+        property: string;
+        rent: string;
+        status: string;
+        renter_name?: string | null;
+        renter_phone?: string | null;
+        renter_email?: string | null;
+        renter_status?: string | null;
+    }>;
+    detailedComplaints?: Array<{
+        id: number;
+        title: string;
+        category: string;
+        priority: string;
+        status: string;
+        date: string;
+        renter_name: string;
+        unit: string;
+    }>;
+    detailedMaintenance?: Array<{
+        id: number;
+        title: string;
+        priority: string;
+        status: string;
+        cost: string;
+        vendor_name: string;
+        unit: string;
+        property: string;
+        date: string;
+    }>;
     summary: {
         counts: {
             properties: number;
@@ -423,6 +492,13 @@ export interface ReportsProps {
             /** All decimal strings. */
             billed_to_date: string;
             received_to_date: string;
+            outstanding: string;
+            collection_rate: string;
+        };
+        month_money?: {
+            month: string;
+            billed: string;
+            received: string;
             outstanding: string;
             collection_rate: string;
         };
@@ -448,7 +524,14 @@ export interface ReportsProps {
     /** Legacy BillsReportController: status split and arrears. */
     billing: {
         counts: { total: number; paid: number; partial: number; pending: number; overdue: number };
-        money: { billed: string; paid: string; partial: string; pending: string };
+        money: { billed: string; paid: string; partial: string; pending: string; outstanding?: string };
+        month_money?: {
+            month?: string;
+            billed: string;
+            paid: string;
+            outstanding: string;
+            collection_rate: string;
+        };
         arrears: {
             count: number;
             amount: string;
@@ -470,6 +553,9 @@ export interface ReportsProps {
     /** Legacy FinancialReportController: money in. */
     revenue: {
         collected: string;
+        month_collected?: string;
+        calendar_month_collected?: string;
+        month?: string;
         pending: string;
         failed: string;
         in_flight: string;
@@ -480,7 +566,10 @@ export interface ReportsProps {
     /** Money out: total expenses, by category and by month. */
     expenses: {
         total: string;
+        month_total?: string;
+        month?: string;
         by_category: Array<{ label: string; amount: string; count: number; share: string }>;
+        month_by_category?: Array<{ label: string; amount: string; count: number; share: string }>;
         by_month: Array<{ month: string; amount: string; count: number }>;
     };
     /** Legacy TenancyVacancyReportController. */

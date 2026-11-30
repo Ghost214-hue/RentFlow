@@ -40,19 +40,18 @@ class House extends Model
         'water_meter',
         'elec_meter',
         'last_reading',
+        'security_deposit', // new field
     ];
 
     /**
      * @return array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'rent' => 'decimal:2',
-            'created_at' => 'datetime',
-            'updated_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'rent' => 'decimal:2',
+        'security_deposit' => 'decimal:2',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
 
     public function property(): BelongsTo
     {

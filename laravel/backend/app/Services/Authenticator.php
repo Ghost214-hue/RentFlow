@@ -9,19 +9,7 @@ use App\Models\Owner;
 use App\Models\Renter;
 use Illuminate\Support\Facades\Hash;
 
-/**
- * Authenticate against the three separate actor tables.
- *
- * RentFlow stores owners, caretakers and renters in their OWN tables (the DB
- * calls renters "tenants"). There is no unified users table, so credentials
- * are checked against each in turn. Because the response never says WHICH
- * table matched, this does not leak account existence.
- *
- * NOTE: these lookups deliberately bypass the BelongsToOwner scope. At login
- * there is no owner context yet -- that is precisely what we are resolving --
- * and a scope that throws on a null context would make signing in impossible.
- * Safety comes from matching on email+password and loading only that one row.
- */
+
 final class Authenticator
 {
     public function __construct(

@@ -33,7 +33,7 @@ final class PortfolioReport
     public function __construct(private readonly ReportScope $scope) {}
 
     /** @return array<string, mixed> */
-    public function summary(): array
+    public function summary(?string $month = null): array
     {
         $houses = $this->scope->whereProperty(House::query());
         $totalHouses = (clone $houses)->count();
@@ -48,6 +48,20 @@ final class PortfolioReport
                 ->whereIn('payment_id', $this->scope->payments()->whereIn('status', self::SETTLED)->select('id'))
                 ->pluck('amount')
         );
+
+        $month ??= CarbonImmutable::now()->format('Y-m');
+        $monthBills = $this->scope->bills()->where('month', $month);
+        $monthBilled = Amount::sum(
+            BillItem::query()->whereIn('bill_id', (clone $monthBills)->select('id'))->pluck('amount')
+        );
+        $settled = $this->scope->payments()->whereIn('status', self::SETTLED);
+        $monthReceived = Amount::sum(
+            PaymentAllocation::query()
+                ->whereIn('payment_id', (clone $settled)->select('id'))
+                ->whereIn('bill_item_id', BillItem::query()->whereIn('bill_id', (clone $monthBills)->select('id'))->select('id'))
+                ->pluck('amount')
+        );
+        $monthOutstanding = Amount::atLeastZero($monthBilled->minus($monthReceived));
 
         return [
             'counts' => [
@@ -70,6 +84,13 @@ final class PortfolioReport
                     Amount::atLeastZero($billedToDate->minus($receivedToDate))
                 ),
                 'collection_rate' => Rate::of($receivedToDate, $billedToDate),
+            ],
+            'month_money' => [
+                'month' => $month,
+                'billed' => Amount::toString($monthBilled),
+                'received' => Amount::toString($monthReceived),
+                'outstanding' => Amount::toString($monthOutstanding),
+                'collection_rate' => Rate::of($monthReceived, $monthBilled),
             ],
         ];
     }

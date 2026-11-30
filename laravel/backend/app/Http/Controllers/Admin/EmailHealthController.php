@@ -17,7 +17,7 @@ class EmailHealthController extends Controller
         // Audit: view email health
         \App\Models\AuditLog::log('view', 'email_health', 0, 'Admin viewed email health', request()->ip(), request()->header('User-Agent'));
 
-        $query = EmailLog::query();
+        $query = EmailLog::withoutOwnerScope(); // cross-owner by design (admin console)
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
@@ -32,7 +32,7 @@ class EmailHealthController extends Controller
 
         $logs = $query->orderByDesc('sent_at')->orderByDesc('id')->paginate(25)->withQueryString();
 
-        $summary = EmailLog::query()
+        $summary = EmailLog::withoutOwnerScope()
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');

@@ -30,7 +30,7 @@ class DashboardController extends Controller
          * owner-scoped and throws when no owner context is set.
          */
         $totals = PlatformContext::run('Admin dashboard platform totals', function (): array {
-            $owners = Owner::query()->get(['id', 'status', 'created_at']);
+            $owners = Owner::query()->get(['id', 'created_at']);
 
             $propertyCount = Property::withoutOwnerScope()->count();
             $unitCount = House::withoutOwnerScope()->count();
@@ -56,8 +56,8 @@ class DashboardController extends Controller
 
             return [
                 'ownerCount' => $owners->count(),
-                'activeOwnerCount' => $owners->where('status', 'active')->count(),
-                'suspendedOwnerCount' => $owners->where('status', 'suspended')->count(),
+                'activeOwnerCount' => $owners->filter(fn ($owner) => !$owner->isSuspended())->count(),
+                'suspendedOwnerCount' => $owners->filter(fn ($owner) => $owner->isSuspended())->count(),
                 'newSignupCount' => $owners->where('created_at', '>=', now()->subMonth())->count(),
                 'propertyCount' => $propertyCount,
                 'unitCount' => $unitCount,
@@ -71,10 +71,12 @@ class DashboardController extends Controller
                 'overdueTotal' => $t['overdue'],
                 'arrearsTotal' => $t['arrears'],
                 'creditTotal' => $t['credit'],
-                'emailFailuresLast24h' => EmailLog::where('status', 'failed')
+                // EmailLog is owner-scoped; the platform dashboard is deliberately cross-owner.
+                // Without withoutOwnerScope() the scope throws "No owner context" => 500.
+                'emailFailuresLast24h' => EmailLog::withoutOwnerScope()->where('status', 'failed')
                     ->where('sent_at', '>=', now()->subDay())
                     ->count(),
-                'emailSuccessLast24h' => EmailLog::where('status', 'sent')
+                'emailSuccessLast24h' => EmailLog::withoutOwnerScope()->where('status', 'sent')
                     ->where('sent_at', '>=', now()->subDay())
                     ->count(),
             ];

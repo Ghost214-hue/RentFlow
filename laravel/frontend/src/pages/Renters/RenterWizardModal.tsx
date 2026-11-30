@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
+import { DocumentUploadBox } from '@/components/ui';
 import { isValidMoney, normaliseMoneyInput } from '@/lib/money';
 import type { PropertyOption, Renter, VacantHouse } from '@/types';
 
@@ -55,9 +56,14 @@ interface Form {
     phone: string;
     id_type: string;
     id_number: string;
+    kra_pin: string;
+    id_document: File | null;
+    kra_document: File | null;
     next_of_kin_name: string;
     next_of_kin_phone: string;
     next_of_kin_email: string;
+    next_of_kin_id_document: File | null;
+    next_of_kin_kra_document: File | null;
     property_id: string;
     house_id: string;
     lease_start: string;
@@ -69,8 +75,10 @@ interface Form {
 
 const EMPTY: Form = {
     name: '', email: '', phone: '',
-    id_type: 'National ID', id_number: '',
+    id_type: 'National ID', id_number: '', kra_pin: '',
+    id_document: null, kra_document: null,
     next_of_kin_name: '', next_of_kin_phone: '', next_of_kin_email: '',
+    next_of_kin_id_document: null, next_of_kin_kra_document: null,
     property_id: '', house_id: '', lease_start: '', lease_end: '',
     rent: '', deposit: '', opening_balance: '',
 };
@@ -126,9 +134,14 @@ export default function RenterWizardModal({
             phone: editing.phone,
             id_type: editing.id_type || 'National ID',
             id_number: editing.id_number ?? '',
+            kra_pin: (editing as any).kra_pin ?? '',
+            id_document: null,
+            kra_document: null,
             next_of_kin_name: editing.next_of_kin_name ?? '',
             next_of_kin_phone: editing.next_of_kin_phone ?? '',
             next_of_kin_email: editing.next_of_kin_email ?? '',
+            next_of_kin_id_document: null,
+            next_of_kin_kra_document: null,
             property_id: String(editing.property_id ?? ''),
             house_id: String(editing.house_id ?? ''),
             lease_start: editing.lease_start ?? '',
@@ -316,34 +329,81 @@ export default function RenterWizardModal({
 
                     {/* STEP 2 - Identification */}
                     {step === 1 && (
-                        <div className={`bg-gradient-to-br ${PANEL.emerald} rounded-xl p-5 border shadow-sm`}>
+                        <div className={`bg-gradient-to-br ${PANEL.emerald} rounded-2xl p-5 sm:p-6 border shadow-sm`}>
                             <div className="flex items-center gap-3 mb-5">
-                                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${ICON_BG.emerald} text-white flex items-center justify-center text-lg`}>
-                                    <i className={`fas ${STEPS[1].icon}`} aria-hidden="true" />
+                                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${ICON_BG.emerald} text-white flex items-center justify-center text-lg shadow-sm`}>
+                                    <i className="fas fa-id-card" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <h4 className="font-bold text-slate-900">Identification</h4>
-                                    <p className="text-xs text-slate-500">ID details</p>
+                                    <h4 className="font-bold text-slate-900 dark:text-slate-100">Identification</h4>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">ID details and supporting documents</p>
                                 </div>
                             </div>
 
                             <div className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Field id="wzIdType" label="ID Type" error={errors.id_type}>
-                                        <select id="wzIdType" value={data.id_type}
-                                            onChange={(e) => setData('id_type', e.target.value)}
-                                            className={fieldClass}>
-                                            {ID_TYPES.map((t) => (
-                                                <option key={t} value={t}>{t}</option>
-                                            ))}
-                                        </select>
+                                        <div className="relative">
+                                            <i className="fas fa-tag absolute left-3.5 top-3.5 text-slate-400 text-sm" aria-hidden="true" />
+                                            <select
+                                                id="wzIdType"
+                                                value={data.id_type}
+                                                onChange={(e) => setData('id_type', e.target.value)}
+                                                className={`${fieldClass} pl-10`}
+                                            >
+                                                {ID_TYPES.map((t) => (
+                                                    <option key={t} value={t}>{t}</option>
+                                                ))}
+                                            </select>
+                                        </div>
                                     </Field>
+
                                     <Field id="wzIdNumber" label="ID Number *" error={errors.id_number}>
-                                        <input id="wzIdNumber" value={data.id_number}
-                                            onChange={(e) => setData('id_number', e.target.value)}
-                                            className={fieldClass}
-                                            placeholder="ID / passport number" required />
+                                        <div className="relative">
+                                            <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold text-sm">#</span>
+                                            <input
+                                                id="wzIdNumber"
+                                                value={data.id_number}
+                                                onChange={(e) => setData('id_number', e.target.value)}
+                                                className={`${fieldClass} pl-9`}
+                                                placeholder="384696495"
+                                                required
+                                            />
+                                        </div>
                                     </Field>
+                                </div>
+
+                                <div>
+                                    <Field id="wzKraPin" label="KRA PIN" error={(errors as any).kra_pin}>
+                                        <div className="relative">
+                                            <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold text-sm">#</span>
+                                            <input
+                                                id="wzKraPin"
+                                                value={data.kra_pin}
+                                                onChange={(e) => setData('kra_pin', e.target.value)}
+                                                className={`${fieldClass} pl-9`}
+                                                placeholder="e.g. A123456789B"
+                                            />
+                                        </div>
+                                    </Field>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                                        Enter the tenant's KRA PIN manually. You can also upload the KRA document below.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                                    <DocumentUploadBox
+                                        label="ID Document"
+                                        promptText="Click to upload ID scan"
+                                        value={data.id_document}
+                                        onChange={(file) => setData('id_document', file)}
+                                    />
+                                    <DocumentUploadBox
+                                        label="KRA Pin Document"
+                                        promptText="Click to upload KRA pin"
+                                        value={data.kra_document}
+                                        onChange={(file) => setData('kra_document', file)}
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -351,38 +411,75 @@ export default function RenterWizardModal({
 
                     {/* STEP 3 - Next of kin */}
                     {step === 2 && (
-                        <div className={`bg-gradient-to-br ${PANEL.teal} rounded-xl p-5 border shadow-sm`}>
+                        <div className={`bg-gradient-to-br ${PANEL.teal} rounded-2xl p-5 sm:p-6 border shadow-sm`}>
                             <div className="flex items-center gap-3 mb-5">
-                                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${ICON_BG.teal} text-white flex items-center justify-center text-lg`}>
-                                    <i className={`fas ${STEPS[2].icon}`} aria-hidden="true" />
+                                <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${ICON_BG.teal} text-white flex items-center justify-center text-lg shadow-sm`}>
+                                    <i className="fas fa-users" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <h4 className="font-bold text-slate-900">Next of Kin</h4>
-                                    <p className="text-xs text-slate-500">Emergency contact</p>
+                                    <h4 className="font-bold text-slate-900 dark:text-slate-100">Next of Kin</h4>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">Emergency contact person details</p>
                                 </div>
                             </div>
 
                             <div className="space-y-4">
                                 <Field id="wzKinName" label="Full Name *" error={errors.next_of_kin_name}>
-                                    <input id="wzKinName" value={data.next_of_kin_name}
-                                        onChange={(e) => setData('next_of_kin_name', e.target.value)}
-                                        className={fieldClass}
-                                        placeholder="e.g. Jane Mwangi" required />
+                                    <div className="relative">
+                                        <i className="fas fa-user absolute left-3.5 top-3.5 text-slate-400 text-sm" aria-hidden="true" />
+                                        <input
+                                            id="wzKinName"
+                                            value={data.next_of_kin_name}
+                                            onChange={(e) => setData('next_of_kin_name', e.target.value)}
+                                            className={`${fieldClass} pl-10`}
+                                            placeholder="Cosmus Mbai Mutuku"
+                                            required
+                                        />
+                                    </div>
                                 </Field>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Field id="wzKinPhone" label="Phone Number *" error={errors.next_of_kin_phone}>
-                                        <input id="wzKinPhone" type="tel" value={data.next_of_kin_phone}
-                                            onChange={(e) => setData('next_of_kin_phone', e.target.value)}
-                                            className={fieldClass}
-                                            placeholder="+254 712 345 678" required />
+                                        <div className="relative">
+                                            <i className="fas fa-phone absolute left-3.5 top-3.5 text-slate-400 text-sm" aria-hidden="true" />
+                                            <input
+                                                id="wzKinPhone"
+                                                type="tel"
+                                                value={data.next_of_kin_phone}
+                                                onChange={(e) => setData('next_of_kin_phone', e.target.value)}
+                                                className={`${fieldClass} pl-10`}
+                                                placeholder="0729066730"
+                                                required
+                                            />
+                                        </div>
                                     </Field>
                                     <Field id="wzKinEmail" label="Email Address" error={errors.next_of_kin_email}>
-                                        <input id="wzKinEmail" type="email" value={data.next_of_kin_email}
-                                            onChange={(e) => setData('next_of_kin_email', e.target.value)}
-                                            className={fieldClass}
-                                            placeholder="nextofkin@example.com" />
+                                        <div className="relative">
+                                            <i className="fas fa-envelope absolute left-3.5 top-3.5 text-slate-400 text-sm" aria-hidden="true" />
+                                            <input
+                                                id="wzKinEmail"
+                                                type="email"
+                                                value={data.next_of_kin_email}
+                                                onChange={(e) => setData('next_of_kin_email', e.target.value)}
+                                                className={`${fieldClass} pl-10`}
+                                                placeholder="cosmbai@gmail.com"
+                                            />
+                                        </div>
                                     </Field>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                                    <DocumentUploadBox
+                                        label="Next of Kin ID Document"
+                                        promptText="Upload ID"
+                                        value={data.next_of_kin_id_document}
+                                        onChange={(file) => setData('next_of_kin_id_document', file)}
+                                    />
+                                    <DocumentUploadBox
+                                        label="Next of Kin KRA Pin"
+                                        promptText="Upload KRA Pin"
+                                        value={data.next_of_kin_kra_document}
+                                        onChange={(file) => setData('next_of_kin_kra_document', file)}
+                                    />
                                 </div>
                             </div>
                         </div>

@@ -3,7 +3,7 @@
  * Displays bills with generate, reverse, and confirmation functionality.
  */
 import { useAuth } from '@/shared/auth/context';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function OwnerBills() {
     const { user } = useAuth();

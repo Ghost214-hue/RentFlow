@@ -41,6 +41,14 @@ class ResolveTenantContext
 
         $user = $request->user();
 
+        // The web guard can only load Owners. If this session belongs to a
+        // caretaker or tenant, a bare id would resolve to the Owner with that
+        // same number. Ignore the guard result and resolve the real actor below.
+        if ($user instanceof Owner && $request->hasSession()
+            && in_array($request->session()->get('rf_actor_type'), ['caretaker', 'renter'], true)) {
+            $user = null;
+        }
+
         // A session-backed Owner resolves through the default guard.
         if ($user instanceof Owner) {
             if ($user->isSuspended()) {

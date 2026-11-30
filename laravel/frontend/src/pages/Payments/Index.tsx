@@ -23,6 +23,7 @@ interface Props {
 export default function PaymentsIndex({ payments, renters, filters, flash }: Props) {
     const user = (usePage().props.auth as { user: AuthUser | null }).user;
     const isRenter = user?.role === 'tenant';
+    const canRecordPayment = user?.role === 'owner' || user?.role === 'admin';
 
     const [showModal, setShowModal] = useState(false);
 
@@ -55,14 +56,16 @@ export default function PaymentsIndex({ payments, renters, filters, flash }: Pro
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={() => setShowModal(true)}
-                            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all inline-flex items-center gap-2"
-                        >
-                            <i className="fas fa-plus" aria-hidden="true" />
-                            Record Payment
-                        </button>
+                        {canRecordPayment && (
+                            <button
+                                type="button"
+                                onClick={() => setShowModal(true)}
+                                className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all inline-flex items-center gap-2"
+                            >
+                                <i className="fas fa-plus" aria-hidden="true" />
+                                Record Payment
+                            </button>
+                        )}
                     </>
                 }
             >
@@ -145,6 +148,7 @@ export default function PaymentsIndex({ payments, renters, filters, flash }: Pro
                                     <th className="px-6 py-4">Renter</th>
                                     <th className="px-6 py-4">Amount</th>
                                     <th className="px-6 py-4">Allocated</th>
+                                    <th className="px-6 py-4">Overpayment</th>
                                     <th className="px-6 py-4">Method</th>
                                     <th className="px-6 py-4">Date</th>
                                     <th className="px-6 py-4">Status</th>
@@ -154,14 +158,15 @@ export default function PaymentsIndex({ payments, renters, filters, flash }: Pro
                             <tbody className="divide-y divide-blue-50">
                                 {payments.data.length === 0 ? (
                                     <tr>
-                                        <td colSpan={isRenter ? 8 : 7} className="px-6 py-12 text-center text-slate-400">
+                                        <td colSpan={isRenter ? 9 : 8} className="px-6 py-12 text-center text-slate-400">
                                             No payments recorded.
                                         </td>
                                     </tr>
                                 ) : (
                                     payments.data.map((payment) => {
                                         const tone = statusTone(payment.status);
-                                        const credit = hasCredit(payment);
+                                        const overpaymentVal = Number(payment.overpayment ?? (Number(payment.amount) - Number(payment.allocated)));
+                                        const hasOverpayment = overpaymentVal > 0;
 
                                         return (
                                             <tr key={payment.id} className="hover:bg-blue-50/30 transition-colors">
@@ -176,10 +181,17 @@ export default function PaymentsIndex({ payments, renters, filters, flash }: Pro
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-slate-600">
                                                     {formatMoney(payment.allocated)}
-                                                    {credit && (
-                                                        <span className="ml-2 text-xs text-amber-600">
-                                                            credit
+                                                </td>
+                                                <td className="px-6 py-4 text-sm font-medium">
+                                                    {hasOverpayment ? (
+                                                        <span className="text-emerald-600 font-semibold inline-flex items-center gap-1.5">
+                                                            <span>-{formatMoney(overpaymentVal)}</span>
+                                                            <span className="text-[10px] uppercase font-bold tracking-wider bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
+                                                                Overpaid
+                                                            </span>
                                                         </span>
+                                                    ) : (
+                                                        <span className="text-slate-400 font-normal">-</span>
                                                     )}
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-slate-600">
@@ -237,7 +249,7 @@ export default function PaymentsIndex({ payments, renters, filters, flash }: Pro
                     )}
                 </div>
 
-                {showModal && (
+                {showModal && canRecordPayment && (
                     <RecordPaymentModal
                         renters={isRenter ? [] : renters}
                         onClose={() => setShowModal(false)}

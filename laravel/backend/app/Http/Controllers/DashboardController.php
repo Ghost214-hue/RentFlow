@@ -65,6 +65,8 @@ class DashboardController extends Controller
         // outstanding, overdue and arrears always agree with each other and
         // with the bills page.
         $totals = PortfolioTotals::compute(Bill::query(), Payment::query());
+        $currentMonthKey = CarbonImmutable::now()->format('Y-m');
+        $monthExpenses = Amount::sum([Expense::query()->where('date', 'like', "{$currentMonthKey}%")->sum('amount')]);
         $expenses = Amount::sum([Expense::query()->sum('amount')]);
 
         $units = House::query()->selectRaw(
@@ -83,6 +85,7 @@ class DashboardController extends Controller
             'expected' => $totals['billed'],
             'collected' => $totals['collected'],
             'expenses' => Amount::toString($expenses),
+            'monthExpenses' => Amount::toString($monthExpenses),
             'outstanding' => $totals['outstanding'],
             'overdue' => $totals['overdue'],
             'arrears' => $totals['arrears'],
@@ -144,6 +147,7 @@ class DashboardController extends Controller
         }
 
         $trend = $monthlyAmounts->map(fn (array $amounts): array => [
+            'key' => $amounts['month']->format('Y-m'),
             'label' => $amounts['month']->format('M'),
             'billed' => Amount::toString($amounts['billed']),
             'collected' => Amount::toString($amounts['collected']),
@@ -156,6 +160,7 @@ class DashboardController extends Controller
         return [
             'months' => $trend,
             'current' => [
+                'key' => $currentMonth->format('Y-m'),
                 'label' => $currentMonth->format('F Y'),
                 // This month's charges vs the money allocated to them. Arrears
                 // from earlier months are reported separately, never mixed in.

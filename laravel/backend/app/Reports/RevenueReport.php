@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Reports;
 
+use App\Models\BillItem;
+use App\Models\PaymentAllocation;
 use App\Support\Amount;
 use App\Support\Rate;
 use Brick\Money\Money;
@@ -27,14 +29,33 @@ final class RevenueReport
     public function __construct(private readonly ReportScope $scope) {}
 
     /** @return array<string, mixed> */
-    public function summary(): array
+    public function summary(?string $month = null): array
     {
         $collected = $this->sumWhere(['completed', 'confirmed', 'paid']);
         $pending = $this->sumWhere(['pending']);
         $failed = $this->sumWhere(['failed']);
 
+        $monthBills = $month !== null ? $this->scope->bills()->where('month', $month) : null;
+        $settled = $this->scope->payments()->whereIn('status', self::SETTLED);
+        $monthCollected = Amount::zero();
+        if ($monthBills) {
+            $monthCollected = Amount::sum(
+                PaymentAllocation::query()
+                    ->whereIn('payment_id', (clone $settled)->select('id'))
+                    ->whereIn('bill_item_id', BillItem::query()->whereIn('bill_id', (clone $monthBills)->select('id'))->select('id'))
+                    ->pluck('amount')
+            );
+        }
+
+        $calendarMonthCollected = $month !== null
+            ? Amount::sum($this->scope->payments()->whereIn('status', self::SETTLED)->where('date', 'like', "{$month}%")->pluck('amount'))
+            : Amount::zero();
+
         return [
             'collected' => Amount::toString($collected),
+            'month_collected' => Amount::toString($monthCollected),
+            'calendar_month_collected' => Amount::toString($calendarMonthCollected),
+            'month' => $month,
             'pending' => Amount::toString($pending),
             'failed' => Amount::toString($failed),
             'in_flight' => Amount::toString($pending->plus($failed)),

@@ -17,7 +17,7 @@ class SecurityController extends Controller
         // Audit: view security metrics
         \App\Models\AuditLog::log('view', 'security_metrics', 0, 'Admin viewed security metrics', request()->ip(), request()->header('User-Agent'));
 
-        $owners = Owner::withoutOwnerScope()
+        $owners = Owner::query()
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->get();
 

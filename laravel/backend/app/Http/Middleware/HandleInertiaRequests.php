@@ -30,7 +30,11 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $user = $request->user() ?? $request->user('admin');
+        // Strictly one identity per area: the admin console shows the admin, every
+        // other page shows the landlord/caretaker/tenant, never the other way round.
+        $user = $request->is('admin', 'admin/*')
+            ? $request->user('admin')
+            : $request->user();
         $ownerId = TenantContext::id();
 
         $userData = null;

@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(
+            // Must run before StartSession so admin gets its own cookie.
+            prepend: [\App\Http\Middleware\SeparateSessionCookies::class],
             replace: [
                 // NOTE: this was previously Illuminate\Payment\Middleware\...
                 // which does not exist; the correct namespace is Routing.

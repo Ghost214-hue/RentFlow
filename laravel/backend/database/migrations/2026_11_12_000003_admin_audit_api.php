@@ -50,7 +50,7 @@ return new class extends Migration
         if (! Schema::hasTable('support_access_grants')) {
             Schema::create('support_access_grants', function (Blueprint $table) {
                 $table->id();
-                $table->unsignedBigInteger('owner_id');
+                $table->unsignedInteger('owner_id');
                 $table->unsignedBigInteger('admin_id');
                 $table->string('scope')->comment('names | phones | id_numbers | payment_lines');
                 $table->text('reason');
@@ -68,7 +68,7 @@ return new class extends Migration
         if (! Schema::hasTable('idempotency_keys')) {
             Schema::create('idempotency_keys', function (Blueprint $table) {
                 $table->id();
-                $table->unsignedBigInteger('owner_id');
+                $table->unsignedInteger('owner_id');
                 $table->string('key', 128)->unique();
                 $table->string('request_hash', 128);
                 $table->text('response')->nullable();
@@ -83,8 +83,8 @@ return new class extends Migration
         if (! Schema::hasTable('caretaker_permissions')) {
             Schema::create('caretaker_permissions', function (Blueprint $table) {
                 $table->id();
-                $table->unsignedBigInteger('caretaker_id');
-                $table->unsignedBigInteger('owner_id');
+                $table->unsignedInteger('caretaker_id');
+                $table->unsignedInteger('owner_id');
                 $table->string('ability')->comment('payments.record | payments.reverse | bills.generate | ...');
                 $table->boolean('granted')->default(true);
                 $table->text('reason')->nullable();

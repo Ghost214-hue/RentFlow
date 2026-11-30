@@ -20,11 +20,12 @@ class RecordPaymentRequest extends FormRequest
     {
         $user = $this->user();
 
-        if ($user instanceof Renter) {
-            return true;
+        // Caretakers and tenants cannot record payments.
+        if ($user instanceof Renter || $user instanceof \App\Models\Caretaker) {
+            return false;
         }
 
-        // Owners and caretakers must name a renter they are allowed to pay.
+        // Owners must name a renter they are allowed to pay.
         $renterId = (int) $this->input('renter_id');
 
         return $renterId > 0
