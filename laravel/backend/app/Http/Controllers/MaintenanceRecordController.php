@@ -86,6 +86,7 @@ class MaintenanceRecordController extends Controller
                 ],
             ],
             'renters' => $this->rentersFor($actor),
+            'properties' => $this->propertiesFor($actor),
             'filters' => [
                 'status' => $request->string('status')->toString() ?: null,
                 'priority' => $request->string('priority')->toString() ?: null,
@@ -177,7 +178,7 @@ class MaintenanceRecordController extends Controller
     /** @return array<int, array{id: int, name: string}> */
     private function rentersFor(mixed $actor): array
     {
-        $query = Renter::query()->select(['id', 'name'])->orderBy('name');
+        $query = Renter::query()->with('house:id,unit')->select(['id', 'name', 'house_id', 'property_id'])->orderBy('name');
 
         if ($actor instanceof Caretaker) {
             $ids = $actor->assignedPropertyIds();
@@ -185,7 +186,28 @@ class MaintenanceRecordController extends Controller
         }
 
         return $query->get()
-            ->map(fn (Renter $r) => ['id' => (int) $r->getKey(), 'name' => (string) $r->name])
+            ->map(fn (Renter $r) => [
+                'id' => (int) $r->getKey(),
+                'name' => (string) $r->name . ($r->house?->unit ? " (Unit {$r->house->unit})" : ''),
+            ])
+            ->all();
+    }
+
+    /** @return array<int, array{id: int, name: string}> */
+    private function propertiesFor(mixed $actor): array
+    {
+        $query = \App\Models\Property::query()->select(['id', 'name'])->orderBy('name');
+
+        if ($actor instanceof Caretaker) {
+            $ids = $actor->assignedPropertyIds();
+            $query->whereIn('id', $ids === [] ? [0] : $ids);
+        }
+
+        return $query->get()
+            ->map(fn (\App\Models\Property $p) => [
+                'id' => (int) $p->id,
+                'name' => (string) $p->name,
+            ])
             ->all();
     }
 }

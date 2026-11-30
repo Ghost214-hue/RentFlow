@@ -15,12 +15,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::factory()->create([
-            'email' => 'test@example.com',
-            'password' => bcrypt('password'),
-        ]);
+        User::firstOrCreate(
+            ['email' => 'test@example.com'],
+            ['password' => bcrypt('password')]
+        );
 
         // Call the admin seeder to create the admin account
-        (new AdminSeeder())->run($this->command);
+        $this->call(AdminSeeder::class);
+
+        // Seed tenant and caretaker demo accounts
+        $this->call(TenantAndCaretakerSeeder::class);
     }
 }

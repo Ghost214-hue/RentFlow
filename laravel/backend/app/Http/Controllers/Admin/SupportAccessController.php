@@ -20,13 +20,13 @@ class SupportAccessController extends Controller
         // Audit: list support access grants
         \App\Models\AuditLog::log('view', 'support_access_list', 0, 'Admin viewed support access grants', request()->ip(), request()->header('User-Agent'));
 
-        $grants = SupportAccessGrant::with(['owner:id,name', 'admin:id,name'])
+        $grants = SupportAccessGrant::withoutOwnerScope()->with(['owner:id,name', 'admin:id,name'])
             ->whereNotNull('owner_id')
             ->when($request->filled('owner_id'), fn ($q) => $q->where('owner_id', $request->integer('owner_id')))
             ->orderByDesc('id')
             ->get();
 
-        $owners = Owner::withoutOwnerScope()->orderBy('name')->get(['id', 'name']);
+        $owners = Owner::query()->orderBy('name')->get(['id', 'name']);
         $admins = AdminModel::where('status', 'active')->orderBy('name')->get(['id', 'name']);
 
         return Inertia::render('Admin/Support/Index', [
@@ -49,7 +49,7 @@ class SupportAccessController extends Controller
         ]);
 
         // Check for existing active grant.
-        $existing = SupportAccessGrant::where('owner_id', $request->owner_id)
+        $existing = SupportAccessGrant::withoutOwnerScope()->where('owner_id', $request->owner_id)
             ->where('admin_id', $request->admin_id)
             ->whereNull('revoked_at')
             ->first();
@@ -58,19 +58,29 @@ class SupportAccessController extends Controller
             return back()->with('error', 'An active support grant already exists for this owner.');
         }
 
-        SupportAccessGrant::create([
-            'owner_id' => $request->owner_id,
-            'admin_id' => $request->admin_id,
-            'scope' => $request->scope,
-            'reason' => $request->reason,
-            'expires_at' => $request->filled('expires_at') ? now()->addDays($request->integer('expires_at')) : null,
-        ]);
+        // The model stamps owner_id from the active owner context and refuses to
+        // create without one, so run the insert in the TARGET owner's context
+        // (also writes the audit row).
+        \App\Support\PlatformContext::runAsOwner(
+            (int) $request->owner_id,
+            'Create support access grant',
+            fn () => SupportAccessGrant::create([
+                'owner_id' => $request->owner_id,
+                'admin_id' => $request->admin_id,
+                'scope' => $request->scope,
+                'reason' => $request->reason,
+                'expires_at' => $request->filled('expires_at') ? now()->addDays($request->integer('expires_at')) : null,
+            ])
+        );
 
         return back()->with('success', 'Support access grant created.');
     }
 
-    public function destroy(SupportAccessGrant $grant): RedirectResponse
+    public function destroy(int|string $grant): RedirectResponse
     {
+        // Route-model binding would run the owner scope with no owner context; look it up explicitly.
+        $grant = SupportAccessGrant::withoutOwnerScope()->findOrFail($grant);
+
         // Audit: revoke support access grant
         \App\Models\AuditLog::log('delete', 'support_access_revoke', $grant->id, 'Admin revoked support access grant', request()->ip(), request()->header('User-Agent'));
 

@@ -15,15 +15,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('payment_allocations', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedInteger('owner_id')->index();
-            $table->unsignedInteger('payment_id');
-            $table->unsignedInteger('bill_item_id');
-            $table->string('category', 50);
-            $table->decimal('amount', 12, 2)->default(0.00);
-            $table->timestamp('created_at')->useCurrent();
-        });
+        if (! Schema::hasTable('payment_allocations')) {
+            Schema::create('payment_allocations', function (Blueprint $table): void {
+                $table->id();
+                $table->unsignedInteger('owner_id')->index();
+                $table->unsignedInteger('payment_id');
+                $table->unsignedInteger('bill_item_id');
+                $table->string('category', 50);
+                $table->decimal('amount', 12, 2)->default(0.00);
+                $table->timestamp('created_at')->useCurrent();
+            });
+        }
     }
 
     public function down(): void

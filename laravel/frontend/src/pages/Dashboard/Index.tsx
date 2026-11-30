@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/money';
 
 interface MonthlyPoint {
+    key?: string;
     label: string;
     billed: string;
     collected: string;
@@ -20,6 +21,7 @@ interface Props {
         expected: string;
         collected: string;
         expenses: string;
+        monthExpenses?: string;
         /** Ledger-based, all months: unpaid charges. Never double counts arrears. */
         outstanding: string;
         /** Unpaid charges on bills past their due date. */
@@ -31,6 +33,7 @@ interface Props {
         monthly: {
             months: MonthlyPoint[];
             current: {
+                key?: string;
                 label: string;
                 billed: string;
                 collected: string;
@@ -47,15 +50,70 @@ interface Props {
 export default function Dashboard({ stats }: Props) {
     const occupancy = stats.units > 0 ? Math.round((stats.occupiedUnits / stats.units) * 100) : 0;
     const monthly = stats.monthly;
+    const currentMonthKey = monthly.current.key || new Date().toISOString().slice(0, 7);
 
-    const cards = [
-        { label: 'Properties', value: String(stats.properties), icon: 'fa-building', tone: 'primary' as const, href: '/properties' },
-        { label: 'Units', value: String(stats.units), icon: 'fa-home', tone: 'success' as const, href: '/houses' },
-        { label: 'Occupancy', value: `${occupancy}%`, icon: 'fa-chart-pie', tone: 'warning' as const, href: '/reports?tab=occupancy' },
-        { label: 'Collected this month', value: formatMoney(monthly.current.collected), icon: 'fa-money-bill-wave', tone: 'info' as const, href: '/reports?tab=revenue' },
-        { label: 'Expenses', value: formatMoney(stats.expenses), icon: 'fa-wallet', tone: 'rose' as const, href: '/reports?tab=revenue' },
-        { label: 'Outstanding (all months)', value: formatMoney(stats.outstanding), icon: 'fa-hourglass-half', tone: 'rose' as const, href: '/reports?tab=billing' },
-        { label: 'Overdue', value: formatMoney(stats.overdue), icon: 'fa-triangle-exclamation', tone: 'rose' as const, href: '/reports?tab=billing' },
+    const portfolioCards = [
+        {
+            label: 'Properties',
+            value: String(stats.properties),
+            icon: 'fa-building',
+            tone: 'primary' as const,
+            subtitle: stats.properties === 1 ? '1 active estate' : `${stats.properties} active estates`,
+            href: '/properties',
+        },
+        {
+            label: 'Total Units',
+            value: String(stats.units),
+            icon: 'fa-home',
+            tone: 'success' as const,
+            subtitle: `${stats.occupiedUnits} occupied / ${stats.units - stats.occupiedUnits} vacant`,
+            badge: { text: `${stats.occupiedUnits} Occupied`, tone: 'success' as const },
+            href: '/reports?tab=occupancy&filter=all',
+        },
+        {
+            label: 'Occupancy Rate',
+            value: `${occupancy}%`,
+            icon: 'fa-chart-pie',
+            tone: (occupancy >= 80 ? 'success' : occupancy >= 50 ? 'warning' : 'danger') as any,
+            subtitle: occupancy >= 90 ? 'High occupancy' : 'Vacancies available',
+            badge: { text: `${occupancy}% Full`, tone: (occupancy >= 80 ? 'success' : 'warning') as any },
+            href: '/reports?tab=occupancy&filter=occupied',
+        },
+    ];
+
+    const financialCards = [
+        {
+            label: 'Collected This Month',
+            value: formatMoney(monthly.current.collected),
+            icon: 'fa-money-bill-wave',
+            tone: 'info' as const,
+            subtitle: `${monthly.current.label} rent receipts`,
+            href: `/reports?tab=revenue&month=${currentMonthKey}&filter=month_collected`,
+        },
+        {
+            label: 'Monthly Expenses',
+            value: formatMoney(stats.monthExpenses ?? stats.expenses),
+            icon: 'fa-wallet',
+            tone: 'rose' as const,
+            subtitle: `${monthly.current.label} expenses`,
+            href: `/reports?tab=revenue&month=${currentMonthKey}&filter=month_expenses`,
+        },
+        {
+            label: 'Outstanding Balance',
+            value: formatMoney(stats.outstanding),
+            icon: 'fa-hourglass-half',
+            tone: 'warning' as const,
+            subtitle: 'All months unpaid charges',
+            href: `/reports?tab=billing&month=${currentMonthKey}&filter=outstanding`,
+        },
+        {
+            label: 'Overdue Invoices',
+            value: formatMoney(stats.overdue),
+            icon: 'fa-triangle-exclamation',
+            tone: 'danger' as const,
+            subtitle: 'Past due date',
+            href: `/reports?tab=billing&month=${currentMonthKey}&filter=overdue`,
+        },
     ];
 
     return (
@@ -74,14 +132,32 @@ export default function Dashboard({ stats }: Props) {
                     </Link>
                 }
             >
-                <section aria-label="Portfolio statistics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    {cards.map((card) => (
+                {/* Row 1: Portfolio Capacity & Operations (3 Cards) */}
+                <section aria-label="Portfolio capacity" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {portfolioCards.map((card) => (
                         <StatCard
                             key={card.label}
                             label={card.label}
                             value={card.value}
                             icon={card.icon}
                             tone={card.tone}
+                            subtitle={card.subtitle}
+                            badge={card.badge}
+                            href={card.href}
+                        />
+                    ))}
+                </section>
+
+                {/* Row 2: Financial Performance & Arrears (4 Cards) */}
+                <section aria-label="Financial health and arrears" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {financialCards.map((card) => (
+                        <StatCard
+                            key={card.label}
+                            label={card.label}
+                            value={card.value}
+                            icon={card.icon}
+                            tone={card.tone}
+                            subtitle={card.subtitle}
                             href={card.href}
                         />
                     ))}
@@ -116,32 +192,40 @@ export default function Dashboard({ stats }: Props) {
                                 role="img"
                                 aria-label={`Six-month billed and collected chart, most recent month ${monthly.current.label}`}
                             >
-                                {monthly.months.map((month) => (
-                                    <div key={month.label} className="flex h-full min-w-0 flex-col justify-end">
-                                        <div className="flex h-[calc(100%-1.75rem)] items-end justify-center gap-1.5 sm:gap-2">
-                                            <div
-                                                className="w-3 rounded-t-md bg-gradient-to-t from-blue-700 to-blue-400 shadow-[0_0_16px_rgba(59,130,246,0.2)] transition-[height] duration-500 sm:w-5"
-                                                style={{ height: `${month.billedHeight}%` }}
-                                                title={`Billed: ${formatMoney(month.billed)}`}
-                                            />
-                                            <div
-                                                className="w-3 rounded-t-md bg-gradient-to-t from-cyan-600 to-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-[height] duration-500 sm:w-5"
-                                                style={{ height: `${month.collectedHeight}%` }}
-                                                title={`Collected: ${formatMoney(month.collected)}`}
-                                            />
-                                        </div>
-                                        <span className="mt-2 truncate text-center text-xs font-semibold text-text-muted">
-                                            {month.label}
-                                        </span>
-                                    </div>
-                                ))}
+                                {monthly.months.map((month) => {
+                                    const monthHref = month.key ? `/reports?tab=overview&month=${month.key}` : '/reports';
+                                    return (
+                                        <Link
+                                            key={month.label}
+                                            href={monthHref}
+                                            className="group flex h-full min-w-0 flex-col justify-end transition-transform duration-200 hover:-translate-y-1"
+                                            title={`Click to view ${month.label} report`}
+                                        >
+                                            <div className="flex h-[calc(100%-1.75rem)] items-end justify-center gap-1.5 sm:gap-2">
+                                                <div
+                                                    className="w-3 rounded-t-md bg-gradient-to-t from-blue-700 to-blue-400 shadow-[0_0_16px_rgba(59,130,246,0.2)] transition-all duration-300 group-hover:brightness-110 sm:w-5"
+                                                    style={{ height: `${month.billedHeight}%` }}
+                                                    title={`Billed: ${formatMoney(month.billed)}`}
+                                                />
+                                                <div
+                                                    className="w-3 rounded-t-md bg-gradient-to-t from-cyan-600 to-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.2)] transition-all duration-300 group-hover:brightness-110 sm:w-5"
+                                                    style={{ height: `${month.collectedHeight}%` }}
+                                                    title={`Collected: ${formatMoney(month.collected)}`}
+                                                />
+                                            </div>
+                                            <span className="mt-2 truncate text-center text-xs font-semibold text-text-muted group-hover:text-primary transition-colors">
+                                                {month.label}
+                                            </span>
+                                        </Link>
+                                    );
+                                })}
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                <MonthlyMetric label="Billed this month" value={formatMoney(monthly.current.billed)} icon="fa-file-invoice-dollar" tone="primary" href="/reports?tab=billing" />
-                                <MonthlyMetric label="Collected this month" value={formatMoney(monthly.current.collected)} icon="fa-circle-check" tone="success" href="/reports?tab=revenue" />
-                                <MonthlyMetric label="Unpaid this month" value={formatMoney(monthly.current.outstanding)} icon="fa-hourglass-half" tone="warning" href="/reports?tab=billing" />
-                                <MonthlyMetric label="Collection rate" value={`${monthly.current.collectionRate}%`} icon="fa-bullseye" tone="info" href="/reports?tab=overview" />
+                                <MonthlyMetric label="Billed this month" value={formatMoney(monthly.current.billed)} icon="fa-file-invoice-dollar" tone="primary" href={`/reports?tab=billing&month=${currentMonthKey}`} />
+                                <MonthlyMetric label="Collected this month" value={formatMoney(monthly.current.collected)} icon="fa-circle-check" tone="success" href={`/reports?tab=revenue&month=${currentMonthKey}`} />
+                                <MonthlyMetric label="Unpaid this month" value={formatMoney(monthly.current.outstanding)} icon="fa-hourglass-half" tone="warning" href={`/reports?tab=billing&month=${currentMonthKey}`} />
+                                <MonthlyMetric label="Collection rate" value={`${monthly.current.collectionRate}%`} icon="fa-bullseye" tone="info" href={`/reports?tab=overview&month=${currentMonthKey}`} />
                             </div>
                         </CardBody>
                     </Card>
@@ -180,7 +264,7 @@ export default function Dashboard({ stats }: Props) {
                         </Card>
                     </Link>
 
-                    <Link href="/expenses" className="block transition-transform duration-200 hover:-translate-y-0.5">
+                    <Link href="/reports?tab=revenue" className="block transition-transform duration-200 hover:-translate-y-0.5">
                         <Card className="h-full hover:border-rose-500/40 transition-colors">
                             <CardBody>
                                 <div className="flex items-center gap-3">

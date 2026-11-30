@@ -497,12 +497,6 @@ button {
     );
 }
 
-@media (min-width: 1024px) {
-    .glow-sidebar {
-        position: static;
-    }
-}
-
 @keyframes glow-spin {
     from {
         --glow-angle: 0deg;

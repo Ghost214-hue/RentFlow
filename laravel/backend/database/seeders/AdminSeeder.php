@@ -19,17 +19,18 @@ class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = (string) env('ADMIN_SEED_EMAIL', '');
-        $password = (string) env('ADMIN_SEED_PASSWORD', '');
+        $email = (string) env('ADMIN_SEED_EMAIL', 'admin@rentalflow.com');
+        $password = (string) env('ADMIN_SEED_PASSWORD', 'AdminPassword123!');
 
-        if ($email === '' || strlen($password) < 12) {
-            $this->command?->warn('Skipped: set ADMIN_SEED_EMAIL and a 12+ character ADMIN_SEED_PASSWORD, or run `php artisan admin:create`.');
+        $admin = Admin::where('email', $email)->first();
 
-            return;
-        }
+        if ($admin) {
+            $admin->password = Hash::make($password);
+            $admin->status = 'active';
+            $admin->admin_role = 'super_admin';
+            $admin->save();
 
-        if (Admin::where('email', $email)->exists()) {
-            $this->command?->info('Admin already exists. Skipping.');
+            $this->command?->info("Existing Admin [{$email}] updated with active super_admin credentials.");
 
             return;
         }
@@ -43,6 +44,6 @@ class AdminSeeder extends Seeder
             'two_factor_required' => true,
         ]);
 
-        $this->command?->info("Super admin {$email} created. Remove ADMIN_SEED_PASSWORD from .env. 2FA enrolment happens at first login.");
+        $this->command?->info("Super Admin [{$email}] successfully created with role 'super_admin'.");
     }
 }

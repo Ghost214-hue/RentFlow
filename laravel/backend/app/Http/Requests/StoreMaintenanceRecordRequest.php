@@ -41,20 +41,24 @@ class StoreMaintenanceRecordRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:100'],
             'priority' => ['nullable', Rule::in(MaintenancePriority::values())],
 
-                        /*
+            /*
              * A renter never sends tenant_id: recordAttributes() overwrites it
              * with the authenticated actor. `prohibited` rather than
              * `nullable` so a crafted value is rejected outright instead of
              * passing validation and then being silently discarded.
+             *
+             * For staff (Owner or Caretaker), tenant_id is nullable:
+             * - When selecting a specific tenant, it's tracked independently for that tenant/unit.
+             * - When left null, it's tracked as overall property maintenance.
              */
-            'tenant_id' => [$isRenter ? 'prohibited' : 'required', 'integer', Rule::exists('tenants', 'id')],
-            'house_id' => [$isRenter ? 'nullable' : 'nullable', 'integer', Rule::exists('houses', 'id')],
+            'tenant_id' => [$isRenter ? 'prohibited' : 'nullable', 'integer', Rule::exists('tenants', 'id')],
+            'house_id' => ['nullable', 'integer', Rule::exists('houses', 'id')],
             'property_id' => ['nullable', 'integer', Rule::exists('properties', 'id')],
 
             // Staff-only workflow fields.
             'status' => [$isRenter ? 'prohibited' : 'nullable', Rule::in(['pending', 'in-progress', 'completed', 'cancelled'])],
             'assigned_to' => [$isRenter ? 'prohibited' : 'nullable', 'string', 'max:255'],
-            'cost' => [$isRenter ? 'prohibited' : 'nullable', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
+            'cost' => [$isRenter ? 'prohibited' : 'nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'cost_notes' => [$isRenter ? 'prohibited' : 'nullable', 'string', 'max:5000'],
             'vendor_name' => [$isRenter ? 'prohibited' : 'nullable', 'string', 'max:255'],
             'vendor_phone' => [$isRenter ? 'prohibited' : 'nullable', 'string', 'max:50'],
@@ -85,6 +89,28 @@ class StoreMaintenanceRecordRequest extends FormRequest
             unset($data['status'], $data['assigned_to'], $data['cost'], $data['cost_notes'],
                 $data['vendor_name'], $data['vendor_phone'], $data['scheduled_date'],
                 $data['completed_date']);
+        } else {
+            // Staff (Owner or Caretaker)
+            if (! empty($data['tenant_id'])) {
+                $renter = Renter::withoutOwnerScope()->find($data['tenant_id']);
+                if ($renter) {
+                    $data['house_id'] = $renter->house_id;
+                    $data['property_id'] = $renter->property_id;
+                }
+            } else {
+                $data['tenant_id'] = null;
+                $data['house_id'] = null;
+                if (empty($data['property_id']) && $user instanceof \App\Models\Caretaker) {
+                    $propertyIds = $user->assignedPropertyIds();
+                    if (! empty($propertyIds)) {
+                        $data['property_id'] = $propertyIds[0];
+                    }
+                }
+            }
+        }
+
+        if (array_key_exists('cost', $data)) {
+            $data['cost'] = ($data['cost'] === '' || $data['cost'] === null) ? '0.00' : (string) $data['cost'];
         }
 
         $data['status'] ??= 'pending';

@@ -34,7 +34,7 @@ class PaymentController extends Controller
 
         $query = Payment::query()
             ->with(['renter:id,name', 'house:id,unit,property_id'])
-            ->withSum('allocations', 'amount')
+            ->withSum('allocations as allocated', 'amount')
             ->when($request->filled('renter_id'), fn ($q) => $q->where('tenant_id', $request->integer('renter_id')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')));
 
@@ -170,11 +170,11 @@ class PaymentController extends Controller
         }
     }
 
-    /** @return array<int, array{id: number, name: string}> */
+    /** @return array<int, array<string, mixed>> */
     private function rentersFor(mixed $actor): array
     {
         $query = Renter::query()
-            ->select(['id', 'name'])
+            ->with(['house:id,unit,property_id,rent', 'house.property:id,name'])
             ->where('status', 'active')
             ->orderBy('name');
 
@@ -183,8 +183,41 @@ class PaymentController extends Controller
             $query->whereIn('property_id', $ids === [] ? [0] : $ids);
         }
 
-        return $query->get()
-            ->map(fn (Renter $r) => ['id' => (int) $r->getKey(), 'name' => (string) $r->name])
-            ->all();
+        $renters = $query->get();
+        $renterIds = $renters->pluck('id')->all();
+
+        $billedByRenter = \App\Models\BillItem::query()
+            ->join('bills', 'bills.id', '=', 'bill_items.bill_id')
+            ->whereIn('bills.tenant_id', $renterIds === [] ? [0] : $renterIds)
+            ->selectRaw('bills.tenant_id, SUM(bill_items.amount) as total_billed')
+            ->groupBy('bills.tenant_id')
+            ->pluck('total_billed', 'tenant_id');
+
+        $settled = \App\Billing\BillSnapshotBuilder::SETTLED;
+        $paidByRenter = Payment::query()
+            ->whereIn('tenant_id', $renterIds === [] ? [0] : $renterIds)
+            ->whereIn('status', $settled)
+            ->selectRaw('tenant_id, SUM(amount) as total_paid')
+            ->groupBy('tenant_id')
+            ->pluck('total_paid', 'tenant_id');
+
+        return $renters->map(function (Renter $r) use ($billedByRenter, $paidByRenter) {
+            $billed = \App\Support\Amount::of($billedByRenter[$r->getKey()] ?? '0.00');
+            $paid = \App\Support\Amount::of($paidByRenter[$r->getKey()] ?? '0.00');
+            $diff = $billed->minus($paid);
+
+            return [
+                'id' => (int) $r->getKey(),
+                'name' => (string) $r->name,
+                'unit' => $r->house?->unit,
+                'property' => $r->house?->property?->name,
+                'rent' => (string) ($r->house?->rent ?? '0.00'),
+                'total_billed' => \App\Support\Amount::toString($billed),
+                'total_paid' => \App\Support\Amount::toString($paid),
+                'balance' => \App\Support\Amount::toString($diff),
+                'is_overpaid' => $diff->isNegative(),
+                'credit' => $diff->isNegative() ? \App\Support\Amount::toString(\App\Support\Amount::absolute($diff)) : '0.00',
+            ];
+        })->all();
     }
 }

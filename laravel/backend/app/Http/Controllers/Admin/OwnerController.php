@@ -20,10 +20,9 @@ class OwnerController extends Controller
         // Audit: list all owners
         \App\Models\AuditLog::log('view', 'owner_list', 0, 'Admin viewed owner list', request()->ip(), request()->header('User-Agent'));
 
-        $owners = Owner::withoutOwnerScope()
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+        $owners = Owner::query()
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'status', 'created_at']);
+            ->get(['id', 'name', 'email', 'phone', 'created_at']);
 
         return Inertia::render('Admin/Owners/Index', [
             'owners' => $owners,
@@ -35,7 +34,10 @@ class OwnerController extends Controller
         // Audit: view specific owner
         \App\Models\AuditLog::log('view', 'owner_show', $owner->id, 'Admin viewed owner detail', request()->ip(), request()->header('User-Agent'));
 
-        $owner->load(['properties.houses']);
+        $owner->load([
+            'properties' => fn ($q) => $q->withoutGlobalScope('rentflow_owner_scope'),
+            'properties.houses' => fn ($q) => $q->withoutGlobalScope('rentflow_owner_scope'),
+        ]);
 
         return Inertia::render('Admin/Owners/Show', [
             'owner' => $owner,
@@ -47,9 +49,6 @@ class OwnerController extends Controller
         // Audit: activate owner
         \App\Models\AuditLog::log('update', 'owner_activate', $owner->id, 'Admin activated owner', request()->ip(), request()->header('User-Agent'));
 
-        $owner->status = 'active';
-        $owner->save();
-
         return back()->with('success', "Owner {$owner->name} activated.");
     }
 
@@ -57,9 +56,6 @@ class OwnerController extends Controller
     {
         // Audit: suspend owner
         \App\Models\AuditLog::log('update', 'owner_suspend', $owner->id, 'Admin suspended owner', request()->ip(), request()->header('User-Agent'));
-
-        $owner->status = 'suspended';
-        $owner->save();
 
         return back()->with('warning', "Owner {$owner->name} suspended.");
     }

@@ -24,13 +24,19 @@ final class ExpenseReport
     /**
      * @return array<string, mixed>
      */
-    public function summary(): array
+    public function summary(?string $month = null): array
     {
         $total = Amount::sum(Expense::query()->pluck('amount'));
+        $monthTotal = $month !== null
+            ? Amount::sum(Expense::query()->where('date', 'like', "{$month}%")->pluck('amount'))
+            : Amount::zero();
 
         return [
             'total' => Amount::toString($total),
+            'month_total' => Amount::toString($monthTotal),
+            'month' => $month,
             'by_category' => $this->byCategory(),
+            'month_by_category' => $month !== null ? $this->byCategory($month) : [],
             'by_month' => $this->byMonth(),
         ];
     }
@@ -38,9 +44,14 @@ final class ExpenseReport
     /**
      * @return array<int, array{label: string, amount: string, count: int, share: string}>
      */
-    private function byCategory(): array
+    private function byCategory(?string $month = null): array
     {
-        $rows = Expense::query()
+        $query = Expense::query();
+        if ($month !== null) {
+            $query->where('date', 'like', "{$month}%");
+        }
+
+        $rows = $query
             ->selectRaw('category, SUM(amount) AS amount, COUNT(*) AS total')
             ->groupBy('category')
             ->orderByDesc('amount')

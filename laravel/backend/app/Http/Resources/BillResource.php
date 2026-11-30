@@ -39,13 +39,14 @@ class BillResource extends JsonResource
             'amount' => $snapshot['total'],
             'paid' => $snapshot['paid'],
             'balance' => $snapshot['balance'],
+            'overpayment' => $snapshot['overpayment'],
             'status' => $snapshot['display_status'],
             'opening_balance' => $snapshot['opening_balance'],
             'credit_applied' => $snapshot['credit_applied'],
 
             'house_id' => (int) $this->house_id,
             'house_unit' => $this->whenLoaded('house', fn () => $this->house?->unit),
-            'property_name' => $this->whenLoaded('house.property', fn () => $this->house?->property?->name),
+            'property_name' => $this->whenLoaded('house', fn () => $this->house?->property?->name),
 
             'tenant_id' => $this->tenant_id !== null ? (int) $this->tenant_id : null,
             'tenant_name' => $this->whenLoaded('renter', fn () => $this->renter?->name),

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/money';
@@ -56,6 +56,9 @@ export default function ExpensesIndex({ expenses, filters, flash }: Props) {
             }>
                 {flash?.success && (
                     <div role="status" className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 text-emerald-700 text-sm border border-emerald-100">{flash.success}</div>
+                )}
+                {flash?.error && (
+                    <div role="alert" className="mb-4 px-4 py-3 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-100">{flash.error}</div>
                 )}
                 <div className="mb-4 flex flex-col sm:flex-row gap-3">
                     <select value={filters.category ?? ''} onChange={(e) => applyFilter(e.target.value, filters.from ?? '', filters.to ?? '')} aria-label="Filter by category" className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm">
@@ -121,68 +124,225 @@ export default function ExpensesIndex({ expenses, filters, flash }: Props) {
 }
 
 function ExpenseModal({ expense, onClose }: { expense: Expense | null; onClose: () => void }) {
-    const [isEditing, setIsEditing] = useState(!!expense);
-    const [formData, setFormData] = useState({
-        amount: '', category: expense?.category ?? 'other', customCategory: expense?.category === 'other' ? expense?.category : '',
-        description: expense?.description ?? '', date: expense?.date ?? '',
-        paid_to: expense?.paid_to ?? '', receipt: expense?.receipt ?? '',
+    const isEditing = !!expense;
+    const isCustomInitial = !!expense?.category && !CATEGORIES.some((c) => c.value === expense.category);
+
+    const { data, setData, post, put, processing, errors, clearErrors, transform } = useForm({
+        amount: expense?.amount !== undefined ? String(expense.amount) : '',
+        category: expense ? (isCustomInitial ? 'other' : expense.category) : 'maintenance',
+        customCategory: isCustomInitial ? expense!.category : '',
+        description: expense?.description ?? '',
+        date: expense?.date ?? new Date().toISOString().slice(0, 10),
+        paid_to: expense?.paid_to ?? '',
+        receipt: expense?.receipt ?? '',
     });
+
+    const isCustom = data.category === 'other';
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!parseFloat(formData.amount) || parseFloat(formData.amount) <= 0) return;
-        const finalCategory = formData.category === 'other' && formData.customCategory
-            ? formData.customCategory
-            : formData.category;
-        const url = isEditing && expense ? `/expenses/${expense.id}` : '/expenses';
-        const method = isEditing && expense ? 'put' : 'post';
-        router[method](url, { amount: formData.amount, category: finalCategory, description: formData.description, date: formData.date, paid_to: formData.paid_to, receipt: formData.receipt }, { preserveScroll: true, onSuccess: () => onClose(), onError: () => {} });
+        clearErrors();
+
+        const resolvedCategory = isCustom && data.customCategory.trim()
+            ? data.customCategory.trim().toLowerCase()
+            : data.category;
+
+        transform((currentData) => ({
+            amount: currentData.amount,
+            category: resolvedCategory,
+            description: currentData.description || null,
+            date: currentData.date,
+            paid_to: currentData.paid_to || null,
+            receipt: currentData.receipt || null,
+        }));
+
+        if (isEditing && expense) {
+            put(`/expenses/${expense.id}`, {
+                preserveScroll: true,
+                onSuccess: () => onClose(),
+            });
+        } else {
+            post('/expenses', {
+                preserveScroll: true,
+                onSuccess: () => onClose(),
+            });
+        }
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+            onClick={(e) => { if (e.target === e.currentTarget && !processing) onClose(); }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="expense-modal-title"
+        >
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 id="expense-modal-title" className="text-lg font-bold text-slate-900">{isEditing ? 'Edit Expense' : 'Add Expense'}</h3>
-                    <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><i className="fas fa-times text-xl" aria-hidden="true" /></button>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={processing}
+                        className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
+                        aria-label="Close"
+                    >
+                        <i className="fas fa-times text-xl" aria-hidden="true" />
+                    </button>
                 </div>
-                <form onSubmit={submit} className="space-y-4" noValidate>
+
+                {Object.keys(errors).length > 0 && (
+                    <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-start gap-2">
+                        <i className="fas fa-exclamation-circle mt-0.5 text-rose-500 shrink-0" aria-hidden="true" />
+                        <div>
+                            <p className="font-semibold text-rose-800">Please correct the following errors:</p>
+                            <ul className="mt-1 list-disc list-inside text-xs space-y-0.5 text-rose-700">
+                                {Object.values(errors).map((err, i) => (
+                                    <li key={i}>{err}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+
+                <form onSubmit={submit} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Amount (KES)</label>
-                            <input type="text" inputMode="decimal" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" placeholder="3500.00" required />
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Amount (KES) <span className="text-rose-500">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={data.amount}
+                                onChange={(e) => setData('amount', e.target.value)}
+                                className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 ${
+                                    errors.amount
+                                        ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
+                                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
+                                }`}
+                                placeholder="3500.00"
+                                required
+                            />
+                            {errors.amount && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.amount}</p>}
                         </div>
+
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
-                            {formData.category === 'other' ? (
-                                <>
-                                    <input type="text" value={formData.customCategory} onChange={(e) => setFormData({ ...formData, customCategory: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" placeholder="Specify category (e.g. Gardener, Cleaner)" />
-                                    <p className="text-xs text-slate-500 mt-1">Enter a custom category name.</p>
-                                </>
-                            ) : (
-                                <select value={formData.category} onChange={(e) => { setFormData({ ...formData, category: e.target.value, customCategory: e.target.value === 'other' ? '' : formData.customCategory }); }} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white">{CATEGORIES.map((c) => (<option key={c.value} value={c.value}>{c.label}</option>))}</select>
-                            )}
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Category <span className="text-rose-500">*</span>
+                            </label>
+                            <select
+                                value={data.category}
+                                onChange={(e) => setData('category', e.target.value)}
+                                className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 ${
+                                    errors.category
+                                        ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
+                                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
+                                }`}
+                            >
+                                {CATEGORIES.map((c) => (
+                                    <option key={c.value} value={c.value}>{c.label}</option>
+                                ))}
+                            </select>
+                            {errors.category && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.category}</p>}
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Date</label>
-                            <input type="date" value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" required />
+
+                        {isCustom && (
+                            <div className="sm:col-span-2">
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Custom Category Name <span className="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    value={data.customCategory}
+                                    onChange={(e) => setData('customCategory', e.target.value)}
+                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-100"
+                                    placeholder="e.g. Garbage Collection, Cleaner, Legal"
+                                    required={isCustom}
+                                />
+                                <p className="text-xs text-slate-500 mt-1">Specify what this expense category is.</p>
+                            </div>
+                        )}
+
+                        <div className={isCustom ? "sm:col-span-2" : ""}>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Date <span className="text-rose-500">*</span>
+                            </label>
+                            <input
+                                type="date"
+                                value={data.date}
+                                onChange={(e) => setData('date', e.target.value)}
+                                className={`w-full px-4 py-2.5 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 ${
+                                    errors.date
+                                        ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200'
+                                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
+                                }`}
+                                required
+                            />
+                            {errors.date && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.date}</p>}
                         </div>
+
                         <div className="sm:col-span-2">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Paid To</label>
-                            <input type="text" value={formData.paid_to} onChange={(e) => setFormData({ ...formData, paid_to: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" placeholder="e.g. John the security guard" />
+                            <label className="block text-sm font-medium text-slate-700 mb-1">Paid To (optional)</label>
+                            <input
+                                type="text"
+                                value={data.paid_to}
+                                onChange={(e) => setData('paid_to', e.target.value)}
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-100"
+                                placeholder="e.g. John Mwangi (Caretaker) or Nairobi Water"
+                            />
+                            {errors.paid_to && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.paid_to}</p>}
                         </div>
                     </div>
+
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Description (optional)</label>
-                        <input type="text" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" placeholder="e.g. October gatekeeping wages" />
+                        <input
+                            type="text"
+                            value={data.description}
+                            onChange={(e) => setData('description', e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-100"
+                            placeholder="e.g. October gatekeeping wages"
+                        />
+                        {errors.description && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.description}</p>}
                     </div>
+
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">Receipt / Reference (optional)</label>
-                        <input type="text" value={formData.receipt} onChange={(e) => setFormData({ ...formData, receipt: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white" placeholder="e.g. M-Pesa confirmation" />
+                        <input
+                            type="text"
+                            value={data.receipt}
+                            onChange={(e) => setData('receipt', e.target.value)}
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:border-blue-500 focus:ring-blue-100"
+                            placeholder="e.g. M-Pesa confirmation code / Receipt #"
+                        />
+                        {errors.receipt && <p className="mt-1 text-xs text-rose-600 font-medium">{errors.receipt}</p>}
                     </div>
+
                     <div className="flex justify-end gap-3 pt-2">
-                        <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-50">Cancel</button>
-                        <button type="submit" className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all">{isEditing ? 'Save Changes' : 'Record Expense'}</button>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            disabled={processing}
+                            className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-50"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            className={processing
+                                ? "px-5 py-2.5 bg-gray-300 text-gray-500 font-medium rounded-xl shadow-sm cursor-not-allowed inline-flex items-center gap-2"
+                                : "px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all inline-flex items-center gap-2"
+                            }
+                        >
+                            {processing ? (
+                                <span className="flex items-center gap-2">
+                                    <i className="fas fa-spinner fa-spin" aria-hidden="true" />
+                                    <span>{isEditing ? 'Saving Changes...' : 'Recording Expense...'}</span>
+                                </span>
+                            ) : (isEditing ? 'Save Changes' : 'Record Expense')}
+                        </button>
                     </div>
                 </form>
             </div>

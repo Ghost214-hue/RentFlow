@@ -151,7 +151,8 @@ export default function BillsIndex({
                                     </tr>
                                 ) : (
                                     bills.data.map((bill) => {
-                                        const tone = statusTone(bill.status);
+                                        const isOverpaid = Number(bill.balance) < 0;
+                                        const tone = isOverpaid ? statusTone('overpaid') : statusTone(bill.status);
 
                                         return (
                                             <tr key={bill.id} className="hover:bg-blue-50/30 transition-colors">
@@ -167,11 +168,22 @@ export default function BillsIndex({
                                                 <td className="px-6 py-4 text-sm font-medium text-slate-900">
                                                     {formatMoney(bill.amount)}
                                                 </td>
-                                                <td className="px-6 py-4 text-sm text-emerald-600">
+                                                <td className="px-6 py-4 text-sm text-emerald-600 font-medium">
                                                     {formatMoney(bill.paid)}
                                                 </td>
-                                                <td className="px-6 py-4 text-sm font-medium text-red-600">
-                                                    {formatMoney(bill.balance)}
+                                                <td className="px-6 py-4 text-sm font-medium">
+                                                    {isOverpaid ? (
+                                                        <span className="text-emerald-600 font-semibold inline-flex items-center gap-1.5">
+                                                            <span>{formatMoney(bill.balance)}</span>
+                                                            <span className="text-[10px] uppercase font-bold tracking-wider bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">
+                                                                Overpaid
+                                                            </span>
+                                                        </span>
+                                                    ) : Number(bill.balance) > 0 ? (
+                                                        <span className="text-red-600 font-semibold">{formatMoney(bill.balance)}</span>
+                                                    ) : (
+                                                        <span className="text-slate-500 font-medium">{formatMoney(bill.balance)}</span>
+                                                    )}
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-slate-500">
                                                     {bill.due_date ?? '-'}

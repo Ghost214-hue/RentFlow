@@ -16,6 +16,7 @@ interface Tone {
 /** Class strings match the legacy pills (bg-*-100 text-*-700). */
 const TONES: Record<string, Tone> = {
     paid: { label: 'paid', className: 'bg-emerald-100 text-emerald-700' },
+    overpaid: { label: 'overpaid', className: 'bg-emerald-100 text-emerald-700' },
     partial: { label: 'partial', className: 'bg-amber-100 text-amber-700' },
     pending: { label: 'pending', className: 'bg-slate-100 text-slate-600' },
     overdue: { label: 'overdue', className: 'bg-red-100 text-red-700' },

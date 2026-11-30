@@ -5,6 +5,7 @@
 import { useAuth } from '@/shared/auth/context';
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
+import IdentityAndNextOfKinDocs from '@/components/IdentityAndNextOfKinDocs';
 
 export default function TenantProfile() {
     const { user, profile } = useAuth();
@@ -96,6 +97,19 @@ export default function TenantProfile() {
                         </div>
                     )}
                 </form>
+
+                <div className="mt-8 pt-6 border-t border-gray-200">
+                    <IdentityAndNextOfKinDocs
+                        initialData={{
+                            id_number: (user as any)?.id_number ?? '',
+                            kra_pin: (user as any)?.kra_pin ?? '',
+                            next_of_kin_name: (user as any)?.next_of_kin_name ?? '',
+                            next_of_kin_phone: (user as any)?.next_of_kin_phone ?? '',
+                            next_of_kin_email: (user as any)?.next_of_kin_email ?? '',
+                        }}
+                        userRole="tenant"
+                    />
+                </div>
             </div>
         </AppLayout>
     );

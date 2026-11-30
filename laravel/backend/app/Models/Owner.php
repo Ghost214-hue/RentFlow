@@ -74,6 +74,17 @@ class Owner extends Authenticatable
         return $this->hasMany(Property::class, 'owner_id');
     }
 
+    /**
+     * Compatibility helper: Owner is the tenant root and is already unscoped,
+     * but cross-tenant callers may call withoutOwnerScope() uniformly.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<Owner>
+     */
+    public static function withoutOwnerScope(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::query();
+    }
+
     public function renters(): HasMany
     {
         return $this->hasMany(Renter::class, 'owner_id');

@@ -21,13 +21,19 @@ class PaymentResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $amount = \App\Support\Amount::of($this->amount);
+        $allocated = \App\Support\Amount::of($this->allocated ?? $this->allocations_sum_amount ?? '0.00');
+        $unallocated = $amount->minus($allocated);
+        $overpayment = $unallocated->isPositive() ? \App\Support\Amount::toString($unallocated) : '0.00';
+
         return [
             'id' => (int) $this->id,
             'receipt' => $this->receipt,
             'amount' => (string) $this->amount,
             // Cast to the ENUM's backing value: the model casts status to the
             // PaymentStatus enum, which cannot be stringified for JSON.
-            'allocated' => (string) ($this->attributes['allocated'] ?? '0.00'),
+            'allocated' => (string) ($this->allocated ?? $this->allocations_sum_amount ?? '0.00'),
+            'overpayment' => $overpayment,
             'status' => $this->status instanceof \BackedEnum ? $this->status->value : (string) $this->status,
             'type' => (string) $this->type,
             'method' => (string) $this->method,

@@ -44,6 +44,20 @@ class EmailLogController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $paginationMeta = [
+            'current_page' => $logs->currentPage(),
+            'last_page' => $logs->lastPage(),
+            'per_page' => $logs->perPage(),
+            'total' => $logs->total(),
+            'from' => $logs->firstItem(),
+            'to' => $logs->lastItem(),
+        ];
+
+        $paginationLinks = [
+            'prev' => $logs->previousPageUrl(),
+            'next' => $logs->nextPageUrl(),
+        ];
+
         return Inertia::render('EmailLogs/Index', [
             'logs' => [
                 'data' => $logs->map(fn (EmailLog $l) => [
@@ -51,17 +65,16 @@ class EmailLogController extends Controller
                     'to_email' => (string) $l->to_email,
                     'to_name' => (string) $l->to_name,
                     'subject' => (string) $l->subject,
+                    'body' => $l->body ? (string) $l->body : null,
                     'status' => $l->status instanceof \BackedEnum ? $l->status->value : (string) $l->status,
                     'error' => $l->error,
                     'sent_at' => $l->sent_at?->toIso8601String(),
                 ])->all(),
+                'meta' => $paginationMeta,
+                'links' => $paginationLinks,
             ],
-            'meta' => [
-                'current_page' => $logs->currentPage(),
-                'last_page' => $logs->lastPage(),
-                'per_page' => $logs->perPage(),
-                'total' => $logs->total(),
-            ],
+            'meta' => $paginationMeta,
+            'links' => $paginationLinks,
             'summary' => [
                 'sent' => (int) ($summary[EmailLogStatus::Sent->value] ?? 0),
                 'failed' => (int) ($summary[EmailLogStatus::Failed->value] ?? 0),

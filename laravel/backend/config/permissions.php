@@ -19,7 +19,7 @@ return [
     'abilities' => [
 
         // Payments
-        'payments.record'   => ['owner', 'caretaker'],
+        'payments.record'   => ['owner'],
         'payments.reverse'  => ['owner'],
         'payments.confirm'  => ['tenant'],
         'payments.view'     => ['owner', 'caretaker', 'tenant'],
@@ -51,6 +51,10 @@ return [
         // Maintenance
         'maintenance.view'   => ['owner', 'caretaker', 'tenant'],
         'maintenance.manage' => ['owner', 'caretaker'],
+
+        // Documents / Rules
+        'documents.view'   => ['owner', 'caretaker', 'tenant'],
+        'documents.manage' => ['owner', 'caretaker'],
     ],
 
     /*
@@ -73,6 +77,7 @@ return [
             'expenses.record', 'expenses.view',
             'reports.view',
             'maintenance.view', 'maintenance.manage',
+            'documents.view', 'documents.manage',
         ],
 
         'caretaker' => [

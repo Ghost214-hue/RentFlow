@@ -53,18 +53,7 @@ export function Shell({ children, title, subtitle }: ShellProps) {
     }, [closeSidebar]);
 
     return (
-        <div className="min-h-screen flex flex-col bg-page text-text lg:flex-row">
-            {/* Mobile hamburger */}
-            <button
-                type="button"
-                onClick={() => setSidebarOpen((prev) => !prev)}
-                className="lg:hidden p-3 text-text-muted hover:text-primary rounded-[var(--radius-control)] hover:bg-surface-raised transition-colors"
-                aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-                aria-expanded={sidebarOpen}
-            >
-                <i className={`fas ${sidebarOpen ? 'fa-times' : 'fa-bars'}`} aria-hidden="true" />
-            </button>
-
+        <div className="min-h-screen bg-page text-text">
             {/* Mobile backdrop: dims the workspace and closes the sidebar when tapped. */}
             {sidebarOpen && window.innerWidth < 1024 && (
                 <div
@@ -75,7 +64,7 @@ export function Shell({ children, title, subtitle }: ShellProps) {
             )}
 
             <aside
-                className={`glow-border glow-sidebar fixed inset-y-0 left-0 z-40 min-h-screen w-64 flex-col border-r border-border bg-surface text-text shadow-raised transform transition-colors duration-300 lg:static lg:flex lg:translate-x-0 ${
+                className={`glow-sidebar fixed inset-y-0 left-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-surface text-text shadow-raised transition-transform duration-300 lg:translate-x-0 ${
                     sidebarOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}
             >
@@ -135,13 +124,23 @@ export function Shell({ children, title, subtitle }: ShellProps) {
                 </nav>
             </aside>
 
-            <div className="workspace-frame glow-border flex min-h-screen min-w-0 flex-1 flex-col">
-                <header className="glow-border glow-header sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface/80 px-4 backdrop-blur-xl lg:px-8">
-                    <div>
-                        <h1 className="text-lg font-bold text-text">
-                            {title ?? PAGE_TITLES[pathname] ?? 'RentFlow'}
-                        </h1>
-                        {subtitle && <p className="text-sm text-text-muted">{subtitle}</p>}
+            <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:ml-64">
+                <header className="glow-header sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setSidebarOpen(true)}
+                            className="rounded-lg p-2 text-text-muted hover:bg-surface-raised hover:text-text lg:hidden"
+                            aria-label="Open sidebar"
+                        >
+                            <i className="fas fa-bars text-base" aria-hidden="true" />
+                        </button>
+                        <div>
+                            <h1 className="text-lg font-bold text-text">
+                                {title ?? PAGE_TITLES[pathname] ?? 'RentFlow'}
+                            </h1>
+                            {subtitle && <p className="text-sm text-text-muted">{subtitle}</p>}
+                        </div>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -174,8 +173,8 @@ export function Shell({ children, title, subtitle }: ShellProps) {
                     </div>
                 </header>
 
-                <main className="flex-1 overflow-y-auto p-4 lg:p-8">
-                    <div className="mx-auto max-w-7xl">
+                <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+                    <div className="mx-auto w-full max-w-[1600px]">
                         {children}
                     </div>
                 </main>

@@ -38,7 +38,7 @@ final class BillingReport
      *
      * @return array<string, mixed>
      */
-    public function summary(): array
+    public function summary(?string $month = null): array
     {
         $counts = $this->scope->bills()
             ->selectRaw('status, COUNT(*) AS total')
@@ -54,6 +54,25 @@ final class BillingReport
 
         $arrears = $this->arrears();
 
+        $paidMap = $this->paidPerBill();
+        $allBilled = Amount::sum($this->scope->bills()->pluck('total'));
+        $allPaid = Amount::zero();
+        foreach ($paidMap as $p) {
+            $allPaid = $allPaid->plus(Amount::of($p));
+        }
+        $allOutstanding = Amount::atLeastZero($allBilled->minus($allPaid));
+
+        $monthBills = $month !== null ? $this->scope->bills()->where('month', $month) : null;
+        $monthBilled = $monthBills ? Amount::sum((clone $monthBills)->pluck('total')) : Amount::zero();
+        $monthPaid = Amount::zero();
+        if ($monthBills) {
+            foreach ((clone $monthBills)->pluck('id') as $bId) {
+                $monthPaid = $monthPaid->plus(Amount::of($paidMap[$bId] ?? '0'));
+            }
+        }
+        $monthOutstanding = Amount::atLeastZero($monthBilled->minus($monthPaid));
+        $monthRate = Rate::of($monthPaid, $monthBilled);
+
         return [
             'counts' => [
                 'total' => (int) array_sum(array_map('intval', $counts)),
@@ -64,12 +83,18 @@ final class BillingReport
                 'overdue' => $arrears['count'],
             ],
             'money' => [
-                'billed' => Amount::toString(Amount::sum(
-                    $this->scope->bills()->pluck('total')
-                )),
-                'paid' => Amount::toString(Amount::of($moneyByStatus['paid'] ?? '0')),
+                'billed' => Amount::toString($allBilled),
+                'paid' => Amount::toString($allPaid),
+                'outstanding' => Amount::toString($allOutstanding),
                 'partial' => Amount::toString(Amount::of($moneyByStatus['partial'] ?? '0')),
                 'pending' => Amount::toString(Amount::of($moneyByStatus['pending'] ?? '0')),
+            ],
+            'month_money' => [
+                'month' => $month,
+                'billed' => Amount::toString($monthBilled),
+                'paid' => Amount::toString($monthPaid),
+                'outstanding' => Amount::toString($monthOutstanding),
+                'collection_rate' => $monthRate,
             ],
             'arrears' => $arrears,
         ];
@@ -181,9 +206,12 @@ final class BillingReport
 
         $row = $this->scope->bills()
             ->where('month', $month)
-            ->selectRaw('COALESCE(SUM(rent), 0) AS rent,
-                         COALESCE(SUM(water), 0) AS water,
-                         COALESCE(SUM(electricity), 0) AS electricity')
+            ->join('bill_items', 'bill_items.bill_id', '=', 'bills.id')
+            // ensure owner matches between bill and its items
+            ->whereColumn('bill_items.owner_id', 'bills.owner_id')
+            ->selectRaw('COALESCE(SUM(bill_items.rent), 0) AS rent,
+                         COALESCE(SUM(bill_items.water), 0) AS water,
+                         COALESCE(SUM(bill_items.electricity), 0) AS electricity')
             ->first();
 
         $rent = Amount::of($row?->rent ?? '0');
@@ -262,6 +290,8 @@ final class BillingReport
             ->selectRaw('bill_items.bill_id, SUM(payment_allocations.amount) AS paid')
             ->join('bill_items', 'bill_items.id', '=', 'payment_allocations.bill_item_id')
             ->join('bills', 'bills.id', '=', 'bill_items.bill_id')
+            // Ensure we only count allocations for bill items that belong to the same owner as the bill
+            ->whereColumn('bill_items.owner_id', 'bills.owner_id')
             ->whereIn('payment_allocations.payment_id', $settled)
             ->whereIn('bills.id', $this->scope->bills()->select('id'))
             ->groupBy('bill_items.bill_id')

@@ -171,7 +171,7 @@ export default function AuditLogIndex({ logs, total, filters }: Props) {
                     </table>
                 </div>
 
-                {logs.meta.last_page > 1 && (
+                {(logs?.meta?.last_page ?? 0) > 1 && (
                     <div className="p-4 border-t border-border flex items-center justify-between text-xs text-text-subtle">
                         <span>
                             Page {logs.meta.current_page} of {logs.meta.last_page}

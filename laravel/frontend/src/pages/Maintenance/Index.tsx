@@ -8,6 +8,7 @@ import MaintenanceModal from './MaintenanceModal';
 interface Props {
     records: Paginated<MaintenanceRecord>;
     renters: RenterOption[];
+    properties?: Array<{ id: number; name: string }>;
     filters: { status: string | null; priority: string | null };
     canBroadcast: boolean;
     flash?: { success?: string | null };
@@ -38,7 +39,7 @@ const NEXT_LABEL: Record<string, string> = {
  * Ported from frontend/pages/maintenance.php. A renter raises a request and
  * can follow its progress; only staff advance it or record a cost.
  */
-export default function MaintenanceIndex({ records, renters, filters, canBroadcast, flash }: Props) {
+export default function MaintenanceIndex({ records, renters, properties = [], filters, canBroadcast, flash }: Props) {
     const user = (usePage().props.auth as { user: AuthUser | null }).user;
     const isRenter = user?.role === 'tenant';
 
@@ -122,7 +123,7 @@ export default function MaintenanceIndex({ records, renters, filters, canBroadca
                             <thead>
                                 <tr className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-blue-50 bg-blue-50/50">
                                     <th className="px-6 py-4">Request</th>
-                                    <th className="px-6 py-4">Unit</th>
+                                    <th className="px-6 py-4">Target / Unit</th>
                                     <th className="px-6 py-4">Priority</th>
                                     <th className="px-6 py-4">Status</th>
                                     {!isRenter && <th className="px-6 py-4">Cost</th>}
@@ -147,7 +148,19 @@ export default function MaintenanceIndex({ records, renters, filters, canBroadca
                                                 </p>
                                             </td>
                                             <td className="px-6 py-4 text-sm text-slate-600">
-                                                {record.house_unit ?? '-'}
+                                                {record.house_unit ? (
+                                                    <span className="font-medium text-slate-800">
+                                                        Unit {record.house_unit}
+                                                        {record.tenant_name ? ` · ${record.tenant_name}` : ''}
+                                                    </span>
+                                                ) : record.tenant_name ? (
+                                                    <span className="font-medium text-slate-800">{record.tenant_name}</span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                                        <i className="fas fa-building text-[10px]" aria-hidden="true" />
+                                                        {record.property_name ? `${record.property_name} (Overall)` : 'Overall Property'}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${PRIORITY_TONE[record.priority] ?? PRIORITY_TONE.low}`}>
@@ -209,7 +222,9 @@ export default function MaintenanceIndex({ records, renters, filters, canBroadca
                 {showModal && (
                     <MaintenanceModal
                         renters={isRenter ? [] : renters}
+                        properties={properties}
                         canBroadcast={canBroadcast}
+                        isRenter={isRenter}
                         onClose={() => setShowModal(false)}
                     />
                 )}

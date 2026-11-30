@@ -74,7 +74,7 @@ class SendMonthlyBills extends Command
                     return;
                 }
 
-                foreach (Bill::query()->with(['house', 'renter'])->whereIn('id', $result['created_ids'])->get() as $bill) {
+                foreach (Bill::query()->with(['house.property', 'renter'])->whereIn('id', $result['created_ids'])->get() as $bill) {
                     [$e, $s] = $this->notify($bill, $month);
                     $emails += $e;
                     $sms += $s;
@@ -105,7 +105,7 @@ class SendMonthlyBills extends Command
             'amount' => Amount::toString($snap->total),
             'balance' => Amount::toString($snap->balance),
             'due_date' => (string) $bill->due_date?->format('Y-m-d'),
-            'payment_instructions' => PortfolioMailer::paymentInstructions($house),
+            'payment_instructions' => PortfolioMailer::paymentInstructions($house->property),
         ];
 
         $emails = 0;

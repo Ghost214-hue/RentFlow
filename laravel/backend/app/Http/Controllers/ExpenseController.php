@@ -59,7 +59,10 @@ class ExpenseController extends Controller
                 'from' => $request->string('from')->toString() ?: null,
                 'to' => $request->string('to')->toString() ?: null,
             ],
-            'flash' => ['success' => $request->session()->get('success')],
+            'flash' => [
+                'success' => $request->session()->get('success'),
+                'error' => $request->session()->get('error'),
+            ],
         ]);
     }
 

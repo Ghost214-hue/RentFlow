@@ -14,9 +14,9 @@ return new class extends Migration
         // Replaces the CSV `caretakers.assigned_properties` with a typed pivot.
         if (! Schema::hasTable('caretaker_property')) {
             Schema::create('caretaker_property', function (Blueprint $table) {
-                $table->unsignedBigInteger('caretaker_id');
-                $table->unsignedBigInteger('property_id');
-                $table->unsignedBigInteger('owner_id');
+                $table->unsignedInteger('caretaker_id');
+                $table->unsignedInteger('property_id');
+                $table->unsignedInteger('owner_id');
                 $table->unique(['caretaker_id', 'property_id'], 'caretaker_property_unique');
                 $table->foreign('caretaker_id')->references('id')->on('caretakers')->onDelete('cascade');
                 $table->foreign('property_id')->references('id')->on('properties')->onDelete('cascade');

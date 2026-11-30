@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { isValidMoney, normaliseMoneyInput } from '@/lib/money';
+import { formatMoney, isValidMoney, normaliseMoneyInput } from '@/lib/money';
 import type { RenterOption } from '@/types';
 
 const TYPES = ['Rent', 'Deposit', 'Water', 'Electricity', 'Mixed'];
@@ -40,6 +40,8 @@ export default function RecordPaymentModal({ renters, onClose }: Props) {
         description: '',
     });
 
+    const selectedRenter = renters.find((r) => String(r.id) === String(data.renter_id));
+
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!isValidMoney(data.amount)) return;
@@ -71,9 +73,71 @@ export default function RecordPaymentModal({ renters, onClose }: Props) {
                             onChange={(e) => { clearErrors(); setData('renter_id', e.target.value); }}
                             className={fieldClass} required>
                             <option value="">Select renter</option>
-                            {renters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                            {renters.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                    {r.name} {r.unit ? `(Unit ${r.unit})` : ''} {r.balance !== undefined ? `- Balance: ${Number(r.balance) < 0 ? `-${formatMoney(Math.abs(Number(r.balance)))} (Overpaid)` : formatMoney(r.balance)}` : ''}
+                                </option>
+                            ))}
                         </select>
                     </Field>
+
+                    {selectedRenter && (
+                        <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/60 to-slate-50 p-4 text-xs transition-all">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-blue-100/60 font-semibold text-slate-700">
+                                <span className="flex items-center gap-1.5">
+                                    <i className="fas fa-wallet text-blue-600" aria-hidden="true" />
+                                    Account Breakdown: {selectedRenter.name}
+                                </span>
+                                {selectedRenter.unit && (
+                                    <span className="text-slate-500 font-normal">
+                                        Unit: {selectedRenter.unit} {selectedRenter.property ? `• ${selectedRenter.property}` : ''}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                                <div className="bg-white p-2.5 rounded-lg border border-slate-200/70 shadow-2xs">
+                                    <span className="text-slate-500 block text-[11px] mb-0.5">Total Billed</span>
+                                    <span className="font-bold text-slate-900 text-sm">
+                                        {formatMoney(selectedRenter.total_billed ?? '0.00')}
+                                    </span>
+                                </div>
+                                <div className="bg-white p-2.5 rounded-lg border border-slate-200/70 shadow-2xs">
+                                    <span className="text-slate-500 block text-[11px] mb-0.5">Total Paid</span>
+                                    <span className="font-bold text-emerald-600 text-sm">
+                                        {formatMoney(selectedRenter.total_paid ?? '0.00')}
+                                    </span>
+                                </div>
+                                <div className="bg-white p-2.5 rounded-lg border border-slate-200/70 shadow-2xs">
+                                    <span className="text-slate-500 block text-[11px] mb-0.5">
+                                        {Number(selectedRenter.balance ?? 0) < 0 ? 'Overpaid (Credit)' : 'Balance Owed'}
+                                    </span>
+                                    <span className={`font-bold text-sm ${
+                                        Number(selectedRenter.balance ?? 0) < 0 
+                                            ? 'text-emerald-600' 
+                                            : Number(selectedRenter.balance ?? 0) > 0 
+                                                ? 'text-red-600' 
+                                                : 'text-slate-700'
+                                    }`}>
+                                        {Number(selectedRenter.balance ?? 0) < 0 
+                                            ? `-${formatMoney(Math.abs(Number(selectedRenter.balance)))}` 
+                                            : formatMoney(selectedRenter.balance ?? '0.00')}
+                                    </span>
+                                </div>
+                            </div>
+                            {Number(selectedRenter.balance ?? 0) < 0 && (
+                                <div className="mt-2.5 text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-center text-[11px] font-medium flex items-center justify-center gap-1.5">
+                                    <i className="fas fa-check-circle" aria-hidden="true" />
+                                    <span>This tenant has an overpayment credit of <strong>{formatMoney(Math.abs(Number(selectedRenter.balance)))}</strong>.</span>
+                                </div>
+                            )}
+                            {Number(selectedRenter.balance ?? 0) > 0 && (
+                                <div className="mt-2.5 text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 text-center text-[11px] font-medium flex items-center justify-center gap-1.5">
+                                    <i className="fas fa-info-circle text-amber-600" aria-hidden="true" />
+                                    <span>Outstanding balance to clear: <strong>{formatMoney(selectedRenter.balance)}</strong>.</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     <Field id="paymentAmount" label="Amount (KES)" error={errors.amount}>
                         <input id="paymentAmount" inputMode="decimal" value={data.amount}
